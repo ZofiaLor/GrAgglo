@@ -38,13 +38,13 @@ def measure_time(folderPath, data, clusters, step):
     granule200_avg = np.empty(shape=s)
 
     for i in range(s):
-        granule50_avg[i] = np.mean(measured_data[r[i]][50]) // 1000
-        granule100_avg[i] = np.mean(measured_data[r[i]][100]) // 1000
-        granule200_avg[i] = np.mean(measured_data[r[i]][200]) // 1000
+        granule50_avg[i] = np.mean(measured_data[r[i]][50]) / 1000
+        granule100_avg[i] = np.mean(measured_data[r[i]][100]) / 1000
+        granule200_avg[i] = np.mean(measured_data[r[i]][200]) / 1000
 
-    results = [granule50_avg, granule100_avg, granule200_avg]
+    results = [r, granule50_avg, granule100_avg, granule200_avg]
     results = [list(i) for i in zip(*results)]
-    results = pandas.DataFrame(results, columns=["50 granules", "100 granules", "200 granules"])
+    results = pandas.DataFrame(results, columns=["size", "50 granules", "100 granules", "200 granules"])
     print(results.to_string())
     if not os.path.exists(folderPath):
         os.makedirs(folderPath)
