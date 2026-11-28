@@ -13,6 +13,46 @@ n_iterations = 80
 
 
 class DataEntry(object):
+    """
+    Helper class for GrAgglo. Provides methods for measuring time and quality of the clustering.
+
+    Parameters
+    ----------
+    data : ndarray
+        array of numeric data
+
+    labels : ndarray | None, default=None
+        array of expected labels for each data point, leave None for unlabelled data
+
+    name : str, default="data"
+        name of the dataset
+
+    dim : int, default=2
+        number of data dimensions
+
+    clusters_number : int, default=3
+        number of expected clusters to be computed by GrAgglo algorithm
+
+    permute_data : bool, default=True
+        if True, permute data (and labels) on object creation
+
+    Attributes
+    ----------
+    length : int
+        number of data points
+
+    granules_number : list(int)
+        granule number presets for experiments
+
+    xi : list(float)
+        xi value presets for experiments
+
+    strict_number_times : list(float)
+        results of time measurements of the strict agglomerative algorithm's execution
+
+    fuzzy_number_times : dict of str: float
+        results of time measurements of GrAgglo algorithm's execution for each granule number preset
+    """
     def __init__(self, data: np.ndarray, labels: np.ndarray | None = None, name: str = "data", dim: int = 2, clusters_number: int = 3, permute_data: bool = True):
         self.data = data
         self.labels = labels
@@ -34,6 +74,19 @@ class DataEntry(object):
         self.fuzzy_number_times = dict()
 
     def measure_strict_number_times(self, repeats, use_sklearn_lib):
+        """
+        Measure execution time of a selected strict agglomerative clustering algorithm.
+        Results are saved in strict_number_times
+
+        Parameters
+        ----------
+        repeats : int
+            number of repeats of the experiment, for minimizing time fluctuations
+
+        use_sklearn_lib : bool
+            if True, use scikit-learn's optimized AgglomerativeClustering,
+            if False, use general O(n^3) algorithm, analogous to the fuzzy algorithm
+        """
         self.strict_number_times = []
         print("Measure strict algorithm")
         for i in range(repeats):
@@ -47,6 +100,15 @@ class DataEntry(object):
             self.strict_number_times.append((end - start) * 1000)
 
     def measure_fuzzy_number_times(self, repeats):
+        """
+        Measure execution time of GrAgglo algorithm for each granule number preset.
+        Results are saved in fuzzy_number_times
+
+        Parameters
+        ----------
+        repeats : int
+            number of repeats of the experiment, for minimizing time fluctuations
+        """
         self.fuzzy_number_times = dict()
         for n in self.granules_number:
             print("Measure fuzzy algorithm - " + str(n) + " granules")
@@ -60,13 +122,52 @@ class DataEntry(object):
                 print((end - start) * 1000)
 
     def measure_times(self, repeats, use_sklearn_lib):
+        """
+        Measure and print average execution times of strict and fuzzy agglomerative clustering algorithms.
+        Results are saved in strict_number_times and fuzzy_number_times respectively
+
+        Parameters
+        ----------
+        repeats : int
+            number of repeats of the experiment, for minimizing time fluctuations
+
+        use_sklearn_lib : bool
+            if True, use scikit-learn's optimized AgglomerativeClustering for strict measurements,
+            if False, use general O(n^3) algorithm, analogous to the fuzzy algorithm
+        """
         self.measure_strict_number_times(repeats, use_sklearn_lib)
         self.measure_fuzzy_number_times(repeats)
         print(np.mean(self.strict_number_times))
         for n in self.granules_number:
             print(np.mean(self.fuzzy_number_times[n]))
 
-    def calculate_confusion_matrix(self, granule_member_labels, noise):
+    def calculate_quality_metrics(self, granule_member_labels, noise):
+        """
+        Calculate confusion matrix and quality metrics: accuracy, recall and precision
+        for clustering results
+
+        Parameters
+        ----------
+        granule_member_labels : list(int)
+            labels of all data points computed by a clustering algorithm
+
+        noise : int
+            number of points not assigned to any cluster
+
+        Returns
+        -------
+        accuracy : float
+            accuracy of clustering (TP+TN)/(TP+FP+TN+FN)
+
+        recall : float
+            recall of clustering TP/(TP+FN) averaged for each cluster as P class
+
+        precision : float
+            precision of clustering TP/(TP+FP) averaged for each cluster as P class
+
+        noise_percentage : float
+            percentage of points not assigned to any cluster to all points
+        """
         l_matrix = np.zeros(shape=(self.clusters_number, self.clusters_number))
         for d in range(len(granule_member_labels)):
             if granule_member_labels[d] > -1:
@@ -98,7 +199,45 @@ class DataEntry(object):
         noise_percentage = noise / self.length
         return accuracy, recall, precision, noise_percentage
 
-    def calculate_accuracy(self, fcm, hc, granules, relation_type, shape_dependent_membership):
+    def calculate_granule_membership_and_metrics(self, fcm, hc, granules, relation_type, shape_dependent_membership):
+        """
+        Calculate membership of each data point to a granule, then compute confusion matrix and quality metrics:
+        accuracy, recall and precision for clustering results. Membership is calculated based on either FCM's U matrix
+        or the equality between the point and each granule. The second method depends on relation type and may result
+        in noise (unassigned points).
+
+        Parameters
+        ----------
+        hc : HierarchicalClustering
+            hierarchical clustering object
+
+        fcm : FuzzyCMeans
+            Fuzzy C-Means object
+
+        granules : list(Granule)
+                list of granules
+
+        relation_type : str
+            relation type of the compared numbers chosen among 't' - triangular, 'e' - exponential, 'g' - gaussian
+
+        shape_dependent_membership : bool
+            if True, calculate membership based on the equality between the point and each granule, might result in noise for triangular relation,
+            if False, calculate membership based on FCM's U matrix
+
+        Returns
+        -------
+        accuracy : float
+            accuracy of clustering (TP+TN)/(TP+FP+TN+FN)
+
+        recall : float
+            recall of clustering TP/(TP+FN) averaged for each cluster as P class
+
+        precision : float
+            precision of clustering TP/(TP+FP) averaged for each cluster as P class
+
+        noise_percentage : float
+            percentage of points not assigned to any cluster to all points
+        """
         granule_member_labels = []
         noise = 0
 
@@ -121,9 +260,32 @@ class DataEntry(object):
                 membership = int(np.argmax(sample))
                 granule_member_labels.append(int(hc.labels[membership]))
 
-        return self.calculate_confusion_matrix(granule_member_labels, noise)
+        return self.calculate_quality_metrics(granule_member_labels, noise)
 
     def measure_accuracy_const_seed(self, rng_seed, shape_dependent_membership, linkage='single'):
+        """
+        Execute GrAgglo for multiple combinations of granule number, relation type and xi value and calculate
+        quality metrics - accuracy, recall, precision, noise - for each of them. This method uses constant random
+        generation seed for FCM, so executing FCM and converting FCM clusters to granules does not have to be repeated
+        for all combinations.
+
+        Parameters
+        ----------
+        rng_seed : int
+            random generation seed of FCM algorithm
+
+        shape_dependent_membership : bool
+            if True, calculate membership based on the equality between the point and each granule, might result in noise for triangular relation,
+            if False, calculate membership based on FCM's U matrix
+
+        linkage : str, default='single'
+            hierarchical clustering linkage, can be 'single' or 'complete'
+
+        Returns
+        -------
+        DataFrame
+            data frame of all metrics for all parameter combinations
+        """
         result_list = []
         for n in self.granules_number:
             fcm = FuzzyCMeans(n_clusters=n, random_state=rng_seed, max_iter=n_iterations)
@@ -136,13 +298,35 @@ class DataEntry(object):
                     k = k100 / 100
                     print("granule number " + str(n) + " type " + relation_type + " xi " + str(k))
                     hc.fuzzy_fit(granules, k, relation_type, linkage=linkage)
-                    acc, rec, pre, noi = self.calculate_accuracy(fcm, hc, granules, relation_type, shape_dependent_membership)
+                    acc, rec, pre, noi = self.calculate_granule_membership_and_metrics(fcm, hc, granules, relation_type, shape_dependent_membership)
                     results = {"data size": self.length, "granules number": n, "relation type": relation_type, "xi": k,
                                "accuracy": acc, "recall": rec, "precision": pre, "noise percentage": noi}
                     result_list.append(results)
         return pandas.DataFrame(result_list)
 
     def measure_accuracy_repeats(self, path, shape_dependent_membership, linkage='single', repeats=10):
+        """
+        Execute GrAgglo for multiple combinations of granule number, relation type and xi value and calculate
+        quality metrics - accuracy, recall, precision, noise - for each of them. This method does not set random
+        generation seed for FCM, so executing FCM and converting FCM clusters to granules must be repeated for every
+        combination and will have different results each run. The algorithm can be repeated multiple times and the
+        average values are calculated. Results are dynamically appended to a file.
+
+        Parameters
+        ----------
+        path : str
+            path to the result file, the containing directory must exist
+
+        shape_dependent_membership : bool
+            if True, calculate membership based on the equality between the point and each granule, might result in noise for triangular relation,
+            if False, calculate membership based on FCM's U matrix
+
+        linkage : str, default='single'
+            hierarchical clustering linkage, can be 'single' or 'complete'
+
+        repeats : int, default=10
+            number of times to repeat GrAgglo for each parameter combination
+        """
         for n in self.granules_number:
             for relation_type in ['t', 'e', 'g']:
                 for k100 in range(5, 100, 5):
@@ -155,7 +339,7 @@ class DataEntry(object):
                     for i in range(repeats):
                         gr_agglo = GrAgglo(n_clusters=self.clusters_number, fcm_clusters=n, fcm_max_iter=n_iterations, fcm_rng_seed=None)
                         hc, fcm, granules = gr_agglo.fuzzy_fit(self.data, linkage=linkage, relation_type=relation_type, xi=k)
-                        acc, rec, pre, noi = self.calculate_accuracy(fcm, hc, granules, relation_type, shape_dependent_membership)
+                        acc, rec, pre, noi = self.calculate_granule_membership_and_metrics(fcm, hc, granules, relation_type, shape_dependent_membership)
                         accs.append(acc)
                         recs.append(rec)
                         pres.append(pre)
@@ -164,10 +348,25 @@ class DataEntry(object):
                         f.write(','.join([repr(self.length), repr(n), relation_type, repr(k), repr(float(sum(accs)/len(accs))), repr(float(sum(recs)/len(recs))), repr(float(sum(pres)/len(pres))), repr(float(sum(nois)/len(nois)))]) + "\n")
 
     def measure_strict_accuracy(self, linkage="single"):
+        """
+        Execute scikit-learn's AgglomerativeClustering algorithm on original data and on FCM's cluster centers for
+        different granule numbers and calculate quality metrics - accuracy, recall, precision - for each of them.
+        This method uses constant random generation seed for FCM, so executing FCM does not have to be repeated.
+
+        Parameters
+        ----------
+        linkage : str, default='single'
+            hierarchical clustering linkage, can be 'single' or 'complete'
+
+        Returns
+        -------
+        DataFrame
+            data frame of all metrics for all granule numbers and strict data
+        """
         result_list = []
         ac = sklearn.cluster.AgglomerativeClustering(n_clusters=self.clusters_number, linkage=linkage)
         ac.fit(self.data)
-        acc, rec, pre, noi = self.calculate_confusion_matrix(ac.labels_, 0)
+        acc, rec, pre, noi = self.calculate_quality_metrics(ac.labels_, 0)
         result_list.append({"data size": self.length, "granules": "none", "accuracy": acc, "recall": rec, "precision": pre})
         for n in self.granules_number:
             fcm = FuzzyCMeans(n_clusters=n, random_state=seed, max_iter=n_iterations)
@@ -177,11 +376,31 @@ class DataEntry(object):
             for sample in fcm.U_:
                 membership = int(np.argmax(sample))
                 granule_member_labels.append(int(ac.labels_[membership]))
-            acc, rec, pre, noi = self.calculate_confusion_matrix(granule_member_labels, 0)
+            acc, rec, pre, noi = self.calculate_quality_metrics(granule_member_labels, 0)
             result_list.append({"data size": self.length, "granules": str(n), "accuracy": acc, "recall": rec, "precision": pre})
         return pandas.DataFrame(result_list)
 
     def fit_plot_fuzzy_labels(self, relation_type, linkage="single", file_path: str | None = None, grayscale=False):
+        """
+        Execute GrAgglo for 3 granule numbers and 3 xi values and visualize results on a 3x3 2D or 3D plot. On a colored
+        plot, centers of granules are colored the same color when they belong to the same cluster, fuzziness of
+        granules is represented by pink ellipses. On a grayscale plot, only fuzziness is shown, ellipses of the same
+        shade represent granules from the same cluster.
+
+        Parameters
+        ----------
+        relation_type : str
+            relation type of the compared numbers chosen among 't' - triangular, 'e' - exponential, 'g' - gaussian
+
+        linkage : str, default='single'
+            hierarchical clustering linkage, can be 'single' or 'complete'
+
+        file_path : str | None, default=None
+            output save file, if None, the plot is shown
+
+        grayscale : bool, default=False
+            if True, the plot is shown in grayscale, if False - in color
+        """
         grayscale_shades = [(0.25, 0.25, 0.25), (0.5, 0.5, 0.5), (0.75, 0.75, 0.75)]
         print(self.name)
         labels = []
