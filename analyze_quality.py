@@ -5,7 +5,7 @@ import numpy as np
 import argparse
 import os
 
-names_roots = ["blobs", "circles", "corners", "crescents", "laguna", "spheres"]
+names_roots = ["blobs", "circles", "corners", "crescents", "lagoon", "spheres"]
 granules_numbers = [50, 100, 200]
 relation_types = ['t', 'e', 'g']
 line_type = [':', '-', '--']
@@ -147,7 +147,7 @@ def analyze_combination(folder, linkage):
                     legend_labels.append(str(granules_numbers[i]) + " granules, relation type " + relation_types[j])
             plt.legend(legend_labels)
             # plt.show()
-            plt.savefig(folderPath + name + "_complex_ " + metric + "_" + linkage + ".pdf")
+            plt.savefig(folderPath + name + "_complex_" + metric + "_" + linkage + ".pdf")
             plt.close()
 
 

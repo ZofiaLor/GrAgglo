@@ -7,8 +7,8 @@ from data_entry import DataEntry
 from gr_agglo import HierarchicalClustering, Granule, calculate_fcm_variance, FuzzyNumber, GrAgglo
 from fuzzy_cmeans import FuzzyCMeans
 
-num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "laguna": 3, "spheres": 2}
-names_roots = ["blobs", "circles", "corners", "crescents", "laguna", "spheres"]
+num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "lagoon": 3, "spheres": 2}
+names_roots = ["blobs", "circles", "corners", "crescents", "lagoon", "spheres"]
 n_iterations = 80
 
 

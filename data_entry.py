@@ -111,6 +111,7 @@ class DataEntry(object):
         """
         self.fuzzy_number_times = dict()
         for n in self.granules_number:
+            self.fuzzy_number_times[n] = []
             print("Measure fuzzy algorithm - " + str(n) + " granules")
             for j in range(repeats):
                 gr_agglo = GrAgglo(n_clusters=self.clusters_number, fcm_clusters=n, fcm_max_iter=n_iterations, fcm_rng_seed=seed)
@@ -118,7 +119,7 @@ class DataEntry(object):
                 start = time.time()
                 gr_agglo.fuzzy_fit(data=self.data)
                 end = time.time()
-                self.fuzzy_number_times[n] = (end - start) * 1000
+                self.fuzzy_number_times[n].append((end - start) * 1000)
                 print((end - start) * 1000)
 
     def measure_times(self, repeats, use_sklearn_lib):

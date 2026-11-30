@@ -5,7 +5,7 @@ import argparse
 from data_entry import DataEntry
 
 # Constants
-num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "laguna": 3, "spheres": 2}
+num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "lagoon": 3, "spheres": 2}
 
 fullData = {}
 names = []

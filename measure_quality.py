@@ -7,8 +7,8 @@ import argparse
 
 # Constants
 # Values picked by visually deciding the best number of clusters for a given shape
-num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "laguna": 3, "spheres": 2}
-names_roots = ["blobs", "circles", "corners", "crescents", "laguna", "spheres"]
+num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "lagoon": 3, "spheres": 2}
+names_roots = ["blobs", "circles", "corners", "crescents", "lagoon", "spheres"]
 data_size_presets = [1000, 2000, 5000, 10000, 20000, 30000, 40000, 50000]
 
 fullData = {}

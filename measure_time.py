@@ -8,8 +8,8 @@ import argparse
 
 # Constants
 # Values picked by visually deciding the best number of clusters for a given shape
-num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "laguna": 3, "spheres": 2}
-names_roots = ["blobs", "circles", "corners", "crescents", "laguna", "spheres"]
+num_of_clusters = {"blobs": 3, "circles": 2, "corners": 4, "crescents": 2, "lagoon": 3, "spheres": 2}
+names_roots = ["blobs", "circles", "corners", "crescents", "lagoon", "spheres"]
 
 fullData = {}
 names = []
@@ -48,9 +48,13 @@ def compare_time_complexity(resultsFolderPath, imageFolderPath, repeats, save_re
         granule200_avg[i] = np.mean(
             measured_data[name + str(data_size_presets_for_time_measurement[i])].fuzzy_number_times[200])
 
-    results = [regular_avg, granule50_avg, granule100_avg, granule200_avg]
-    results = [list(i) for i in zip(*results)]
-    results = pandas.DataFrame(results, columns=["strict", "50 granules", "100 granules", "200 granules"])
+    results = []
+    for i in range(len(data_size_presets_for_time_measurement)):
+        for j in range(repeats):
+            n = name + str(data_size_presets_for_time_measurement[i])
+            results.append([data_size_presets_for_time_measurement[i], j, measured_data[n].strict_number_times[j], measured_data[n].fuzzy_number_times[50][j], measured_data[n].fuzzy_number_times[100][j], measured_data[n].fuzzy_number_times[200][j]])
+
+    results = pandas.DataFrame(results, columns=["size", "repeat", "strict", "50 granules", "100 granules", "200 granules"])
     if save_results:
         if not os.path.exists(resultsFolderPath):
             os.makedirs(resultsFolderPath)
